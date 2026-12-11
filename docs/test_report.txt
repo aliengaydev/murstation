@@ -1,0 +1,56 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/claude/work/murstation
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 47 items
+
+tests/test_api.py::test_tc01_login_valid PASSED
+tests/test_api.py::test_tc02_register_new_user PASSED
+tests/test_api.py::test_tc03_login_wrong_password PASSED
+tests/test_api.py::test_tc04_login_empty_fields PASSED
+tests/test_api.py::test_tc05_register_existing_email PASSED
+tests/test_api.py::test_protected_endpoints_require_token PASSED
+tests/test_api.py::test_tc06_full_feeding_flow PASSED
+tests/test_api.py::test_tc07_feed_without_money PASSED
+tests/test_api.py::test_tc08_feed_empty_station PASSED
+tests/test_api.py::test_wrong_types_are_rejected PASSED
+tests/test_api.py::test_volunteer_endpoints_forbidden_for_donor PASSED
+tests/test_api.py::test_volunteer_refill_flow PASSED
+tests/test_api.py::test_index_served PASSED
+tests/test_auth.py::test_register_creates_donor_with_empty_wallet PASSED
+tests/test_auth.py::test_register_duplicate_email_rejected PASSED
+tests/test_auth.py::test_register_validation[not-an-email-password1-\u0406\u043c'\u044f-invalid_email] PASSED
+tests/test_auth.py::test_register_validation[a@b.ua-short-\u0406\u043c'\u044f-weak_password] PASSED
+tests/test_auth.py::test_register_validation[a@b.ua-password1--invalid_name] PASSED
+tests/test_auth.py::test_register_validation[a@b.ua-password1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-invalid_name] PASSED
+tests/test_auth.py::test_login_success_returns_token PASSED
+tests/test_auth.py::test_login_wrong_password PASSED
+tests/test_auth.py::test_login_unknown_email_same_error PASSED
+tests/test_auth.py::test_login_empty_fields PASSED
+tests/test_auth.py::test_logout_invalidates_token PASSED
+tests/test_auth.py::test_password_hash_is_salted_and_verifiable PASSED
+tests/test_auth.py::test_register_race_returns_domain_error_not_500 PASSED
+tests/test_auth.py::test_expired_session_is_rejected PASSED
+tests/test_feeding.py::test_top_up_increases_balance PASSED
+tests/test_feeding.py::test_top_up_rejects_out_of_range[0] PASSED
+tests/test_feeding.py::test_top_up_rejects_out_of_range[999] PASSED
+tests/test_feeding.py::test_top_up_rejects_out_of_range[500001] PASSED
+tests/test_feeding.py::test_top_up_rejects_out_of_range[-100] PASSED
+tests/test_feeding.py::test_feed_success_charges_and_dispenses PASSED
+tests/test_feeding.py::test_feed_insufficient_funds_changes_nothing PASSED
+tests/test_feeding.py::test_feed_exact_balance_allowed PASSED
+tests/test_feeding.py::test_feed_empty_station PASSED
+tests/test_feeding.py::test_feed_offline_station PASSED
+tests/test_feeding.py::test_feed_invalid_portions[0] PASSED
+tests/test_feeding.py::test_feed_invalid_portions[4] PASSED
+tests/test_feeding.py::test_feed_invalid_portions[-1] PASSED
+tests/test_feeding.py::test_feed_unknown_station PASSED
+tests/test_feeding.py::test_daily_limit_boundary PASSED
+tests/test_feeding.py::test_last_portion_can_be_dispensed PASSED
+tests/test_feeding.py::test_low_food_notification_created_once PASSED
+tests/test_feeding.py::test_volunteer_refill_resolves_notifications PASSED
+tests/test_feeding.py::test_donor_cannot_use_volunteer_functions PASSED
+tests/test_feeding.py::test_hungry_sort_puts_unfeedable_stations_last PASSED
+
+============================== 47 passed in 4.52s ==============================

@@ -119,13 +119,15 @@ async function stationsView() {
 }
 
 function catSvg(c, x, y, scale, cls = "") {
-  return `<g class="${cls}" transform="translate(${x} ${y}) scale(${scale})">
+  // позиція — на зовнішній групі; CSS-анімація (transform) — лише на внутрішній,
+  // інакше CSS transform перезаписує SVG-атрибут transform і кіт «стрибає» в кут кадру
+  return `<g transform="translate(${x} ${y}) scale(${scale})"><g class="${cls}">
     <path d="M38 6 Q58 -6 54 18" stroke="${c.color}" stroke-width="7" fill="none" stroke-linecap="round"/>
     <ellipse cx="22" cy="18" rx="26" ry="15" fill="${c.color}"/>
     <circle cx="-4" cy="6" r="13" fill="${c.color}"/>
     <path d="M-14 -2 L-12 -16 L-4 -6 Z M2 -6 L6 -16 L8 -2 Z" fill="${c.color}"/>
     <circle cx="-9" cy="5" r="1.8" fill="#9FE870"/><circle cx="0" cy="5" r="1.8" fill="#9FE870"/>
-  </g>`;
+  </g></g>`;
 }
 
 function cameraScene(s, feeding = false) {
