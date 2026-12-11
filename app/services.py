@@ -104,8 +104,9 @@ def feedings_today(conn: sqlite3.Connection, station_id: int) -> int:
 def list_stations(conn: sqlite3.Connection, sort: str = "hungry") -> list:
     stations = [_station_dict(conn, r) for r in conn.execute("SELECT * FROM stations")]
     if sort == "hungry":
-        # спершу ті, кого найдовше не годували (ніколи не годували — найвище)
-        stations.sort(key=lambda s: s["last_fed_at"] or "")
+        # спершу станції, де можна нагодувати зараз; серед них — ті, кого найдовше не годували.
+        # Офлайн і порожні станції — в кінці: користувач не зможе там нічого зробити.
+        stations.sort(key=lambda s: (not s["is_online"] or s["portions_left"] == 0, s["last_fed_at"] or ""))
     elif sort == "name":
         stations.sort(key=lambda s: s["name"])
     return stations
