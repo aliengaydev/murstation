@@ -66,3 +66,30 @@ def test_password_hash_is_salted_and_verifiable():
     assert verify_password("secret123", h1)
     assert not verify_password("secret124", h1)
     assert not verify_password("secret123", "garbage")
+
+
+class _RaceConn:
+    """Імітує гонку: інший запит встиг зареєструвати той самий email між перевіркою і вставкою."""
+    def __init__(self, conn):
+        self._c = conn
+
+    def execute(self, sql, *args):
+        if sql.startswith("SELECT 1 FROM users WHERE email"):
+            return self._c.execute("SELECT 1 WHERE 0")       # перевірка «не бачить» дубль
+        return self._c.execute(sql, *args)
+
+    def __getattr__(self, name):
+        return getattr(self._c, name)
+
+
+def test_register_race_returns_domain_error_not_500(conn, donor):
+    with pytest.raises(svc.DomainError) as e:
+        svc.register(_RaceConn(conn), "olena@example.com", "password1", "Друга Олена")
+    assert e.value.code == "email_taken"
+
+
+def test_expired_session_is_rejected(conn, donor):
+    token = svc.login(conn, "olena@example.com", "password1")
+    conn.execute("UPDATE sessions SET created_at = '2020-01-01T00:00:00Z' WHERE token = ?", (token,))
+    assert svc.user_by_token(conn, token) is None
+    assert conn.execute("SELECT COUNT(*) FROM sessions WHERE token = ?", (token,)).fetchone()[0] == 0

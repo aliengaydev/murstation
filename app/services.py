@@ -1,10 +1,10 @@
 """Бізнес-логіка МурСтанції. Функції приймають з'єднання з БД і не залежать від HTTP."""
 import re
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from app.db import iso, utcnow
+from app.db import iso, transaction, utcnow
 from app.security import hash_password, new_token, verify_password
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -34,16 +34,15 @@ def register(conn: sqlite3.Connection, email: str, password: str, name: str) -> 
         raise DomainError("invalid_name", "Ім'я має містити від 1 до 60 символів")
     if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
         raise DomainError("email_taken", "Користувач з таким email уже існує", 409)
-    conn.execute("BEGIN IMMEDIATE")
     try:
-        uid = conn.execute(
-            "INSERT INTO users(email, password_hash, name, role, created_at) VALUES (?,?,?,?,?)",
-            (email, hash_password(password), name, "donor", iso(utcnow()))).lastrowid
-        conn.execute("INSERT INTO wallets(user_id, balance) VALUES (?, 0)", (uid,))
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
+        with transaction(conn):
+            uid = conn.execute(
+                "INSERT INTO users(email, password_hash, name, role, created_at) VALUES (?,?,?,?,?)",
+                (email, hash_password(password), name, "donor", iso(utcnow()))).lastrowid
+            conn.execute("INSERT INTO wallets(user_id, balance) VALUES (?, 0)", (uid,))
+    except sqlite3.IntegrityError:
+        # паралельна реєстрація з тим самим email між перевіркою і вставкою
+        raise DomainError("email_taken", "Користувач з таким email уже існує", 409)
     return get_user(conn, uid)
 
 
@@ -63,9 +62,18 @@ def logout(conn: sqlite3.Connection, token: str) -> None:
     conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
 
 
+SESSION_TTL = timedelta(days=30)
+
+
 def user_by_token(conn: sqlite3.Connection, token: str):
-    row = conn.execute("SELECT user_id FROM sessions WHERE token = ?", (token or "",)).fetchone()
-    return get_user(conn, row["user_id"]) if row else None
+    row = conn.execute("SELECT user_id, created_at FROM sessions WHERE token = ?", (token or "",)).fetchone()
+    if not row:
+        return None
+    created = datetime.strptime(row["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    if utcnow() - created > SESSION_TTL:
+        conn.execute("DELETE FROM sessions WHERE token = ?", (token,))   # прострочена сесія
+        return None
+    return get_user(conn, row["user_id"])
 
 
 def get_user(conn: sqlite3.Connection, user_id: int) -> dict:
@@ -124,15 +132,10 @@ def top_up(conn: sqlite3.Connection, user_id: int, amount: int) -> dict:
     """Тестове поповнення (у прототипі без реального платіжного провайдера)."""
     if not isinstance(amount, int) or not MIN_TOP_UP <= amount <= MAX_TOP_UP:
         raise DomainError("invalid_amount", "Сума поповнення має бути від 10 до 5000 грн")
-    conn.execute("BEGIN IMMEDIATE")
-    try:
+    with transaction(conn):
         conn.execute("UPDATE wallets SET balance = balance + ? WHERE user_id = ?", (amount, user_id))
         conn.execute("INSERT INTO payments(user_id, amount, type, provider_ref, created_at) VALUES (?,?,?,?,?)",
                      (user_id, amount, "top_up", "demo-" + new_token()[:10], iso(utcnow())))
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
     return get_user(conn, user_id)
 
 
@@ -141,8 +144,7 @@ def feed(conn: sqlite3.Connection, user_id: int, station_id: int, portions: int 
     """Оплатити й видати порцію(ї) корму. Або все відбувається, або нічого (одна транзакція)."""
     if not isinstance(portions, int) or not 1 <= portions <= MAX_PORTIONS_PER_ORDER:
         raise DomainError("invalid_portions", f"Можна замовити від 1 до {MAX_PORTIONS_PER_ORDER} порцій")
-    conn.execute("BEGIN IMMEDIATE")
-    try:
+    with transaction(conn):
         st = conn.execute("SELECT * FROM stations WHERE id = ?", (station_id,)).fetchone()
         if not st:
             raise DomainError("station_not_found", "Станцію не знайдено", 404)
@@ -170,10 +172,6 @@ def feed(conn: sqlite3.Connection, user_id: int, station_id: int, portions: int 
             "INSERT INTO feedings(user_id, station_id, payment_id, portions, status, created_at) VALUES (?,?,?,?,?,?)",
             (user_id, station_id, pay_id, portions, "done", now)).lastrowid
         _notify_if_low(conn, st["id"], st["name"], new_food, st["capacity_g"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
     return {"feeding_id": feeding_id, "portions": portions, "charged": price,
             "station": get_station(conn, station_id), "user": get_user(conn, user_id)}
 
@@ -215,18 +213,13 @@ def refill(conn: sqlite3.Connection, user: dict, station_id: int, comment: str =
     if not conn.execute("SELECT 1 FROM volunteer_stations WHERE user_id = ? AND station_id = ?",
                         (user["id"], station_id)).fetchone():
         raise DomainError("not_assigned", "Ця станція не закріплена за вами", 403)
-    conn.execute("BEGIN IMMEDIATE")
-    try:
+    with transaction(conn):
         st = conn.execute("SELECT capacity_g, food_g FROM stations WHERE id = ?", (station_id,)).fetchone()
         added = st["capacity_g"] - st["food_g"]
         conn.execute("UPDATE stations SET food_g = capacity_g WHERE id = ?", (station_id,))
         conn.execute("INSERT INTO maintenance_records(user_id, station_id, food_added_g, comment, created_at) "
                      "VALUES (?,?,?,?,?)", (user["id"], station_id, added, (comment or "")[:200], iso(utcnow())))
         conn.execute("UPDATE notifications SET is_resolved = 1 WHERE station_id = ? AND is_resolved = 0", (station_id,))
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
     return get_station(conn, station_id)
 
 

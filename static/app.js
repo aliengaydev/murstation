@@ -185,6 +185,7 @@ async function feedNow() {
   if (S.busy) return;           // захист від подвійного натискання
   S.busy = true;
   const btn = document.getElementById("feedBtn");
+  btn.dataset.label = btn.textContent;
   btn.disabled = true; btn.textContent = "Видаємо корм…";
   try {
     const r = await api(`/api/stations/${S.station}/feed`, { method: "POST", body: { portions: S.portions } });
@@ -193,7 +194,7 @@ async function feedNow() {
     toast(`Кота нагодовано! Списано ${uah(r.charged)} 🐟`);
   } catch (e) {
     toast(e.message, true);
-    btn.disabled = false; btn.textContent = "🐾 Нагодувати";
+    btn.disabled = false; btn.textContent = btn.dataset.label;
   } finally { S.busy = false; }
 }
 
@@ -247,7 +248,7 @@ async function render() {
     if (!S.user) S.user = await api("/api/me");
     if (!S.token) return;
     if (S.station) return await stationView();
-    ({ stations: stationsView, history: historyView, wallet: walletView, volunteer: volunteerView, profile: profileView })[S.tab]();
+    await ({ stations: stationsView, history: historyView, wallet: walletView, volunteer: volunteerView, profile: profileView })[S.tab]();
   } catch (e) { if (S.token) toast(e.message, true); }
 }
 

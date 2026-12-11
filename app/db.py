@@ -1,6 +1,7 @@
 """SQLite: підключення, схема та тестові дані (seed)."""
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from app.security import hash_password
@@ -92,6 +93,19 @@ def utcnow() -> datetime:
 
 def iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection):
+    """Атомарна транзакція з блокуванням на запис: або всі зміни, або жодної."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    else:
+        conn.execute("COMMIT")
 
 
 def connect(path: str = DEFAULT_DB) -> sqlite3.Connection:
