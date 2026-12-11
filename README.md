@@ -96,6 +96,7 @@ docs/           — постановка задачі, план агента, т
 Процес задокументовано в папці [`docs/`](docs):
 1. [`01_task_and_plan.md`](docs/01_task_and_plan.md) — постановка задачі, початковий план агента, рішення студента;
 2. [`02_testing.md`](docs/02_testing.md) — тестування, граничні випадки, знайдені та виправлені помилки;
-3. [`03_code_review.md`](docs/03_code_review.md) — code review агента і що з ним зроблено.
+3. [`03_code_review.md`](docs/03_code_review.md) — code review агента і що з ним зроблено;
+4. [`presentation.pptx`](docs/presentation.pptx) — презентація результатів.
 
 Кожен крок видно в історії комітів (`git log`): реалізація → тести, що знайшли помилку → виправлення → зміни після code review.
